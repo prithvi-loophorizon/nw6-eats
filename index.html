@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Eats Near Me · NW6</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,400;1,300;1,400&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+
+/* ── RESET & BASE ─────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --cream:   #faf8f4;
+  --white:   #ffffff;
+  --ink:     #1c1917;
+  --ink2:    #44403c;
+  --stone:   #78716c;
+  --rule:    #e7e5e0;
+  --rule2:   #f0ede8;
+  --green:   #166534;
+  --green-bg:#f0fdf4;
+  --red:     #991b1b;
+  --red-bg:  #fef2f2;
+  --amber:   #92400e;
+  --amber-bg:#fffbeb;
+  --blue:    #1e40af;
+  --blue-bg: #eff6ff;
+  --rad:     8px;
+}
+
+html { font-size: 15px; }
+body {
+  background: var(--cream);
+  color: var(--ink);
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 400;
+  line-height: 1.5;
+  min-height: 100vh;
+}
+
+/* ── LAYOUT SHELL ─────────────────────────────────────────────── */
+.shell {
+  display: grid;
+  grid-template-columns: 420px 1fr;
+  grid-template-rows: auto 1fr;
+  height: 100vh;
+  overflow: hidden;
+}
+@media (max-width: 800px) {
+  .shell { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr; height: auto; overflow: auto; }
+}
+
+/* ── SIDEBAR ──────────────────────────────────────────────────── */
+.sidebar {
+  grid-row: 1 / 3;
+  background: var(--white);
+  border-right: 1px solid var(--rule);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+@media (max-width: 800px) { .sidebar { grid-row: auto; height: auto; } }
+
+/* ── TOP BAR ──────────────────────────────────────────────────── */
+.topbar {
+  padding: 24px 28px 0;
+  flex-shrink: 0;
+}
+
+.brand {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+h1 {
+  font-family: 'Fraunces', serif;
+  font-size: 22px;
+  font-weight: 300;
+  letter-spacing: -0.3px;
+  color: var(--ink);
+  line-height: 1.2;
+}
+h1 em { font-style: italic; color: var(--stone); }
+
+#clock {
+  font-size: 12px;
+  color: var(--stone);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.location-line {
+  font-size: 12px;
+  color: var(--stone);
+  margin-bottom: 20px;
+}
+
+/* ── WEATHER STRIP ────────────────────────────────────────────── */
+.weather-strip {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 28px;
+  border-top: 1px solid var(--rule2);
+  border-bottom: 1px solid var(--rule2);
+  background: var(--cream);
+  flex-shrink: 0;
+}
+
+.w-emoji { font-size: 26px; line-height: 1; }
+.w-temp  { font-family: 'Fraunces', serif; font-size: 26px; font-weight: 300; color: var(--ink); line-height: 1; }
+.w-info  { flex: 1; }
+.w-cond  { font-size: 13px; color: var(--ink2); }
+.w-sub   { font-size: 11px; color: var(--stone); margin-top: 1px; }
+
+.w-pill {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 20px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.w-pill.good { background: var(--green-bg); color: var(--green); }
+.w-pill.ok   { background: var(--amber-bg); color: var(--amber); }
+.w-pill.bad  { background: var(--red-bg);   color: var(--red);   }
+
+.forecast {
+  display: flex;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.fc-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 8px;
+  border-radius: var(--rad);
+}
+.fc-day:hover { background: var(--rule2); }
+.fc-d  { font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--stone); }
+.fc-t  { font-size: 12px; font-weight: 500; color: var(--ink); }
+.fc-r  { font-size: 10px; color: var(--blue); }
+
+/* ── CONTROLS ─────────────────────────────────────────────────── */
+.controls {
+  padding: 16px 28px 12px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.filter-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.filter-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--stone);
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  min-width: 50px;
+  flex-shrink: 0;
+}
+.chip {
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  padding: 4px 12px;
+  border-radius: 20px;
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--stone);
+  cursor: pointer;
+  transition: background .12s, color .12s, border-color .12s;
+  white-space: nowrap;
+  line-height: 1.4;
+}
+.chip:hover { background: var(--rule2); color: var(--ink); }
+.chip.on-status { background: var(--ink); color: var(--white); border-color: var(--ink); }
+.chip.on-cuisine { background: var(--ink2); color: var(--white); border-color: var(--ink2); }
+
+.divider { height: 1px; background: var(--rule); margin: 0 -28px; }
+
+/* ── RESULTS HEADER ───────────────────────────────────────────── */
+.results-hdr {
+  padding: 10px 28px 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+.results-count {
+  font-size: 11px;
+  color: var(--stone);
+  font-weight: 500;
+}
+.stats-inline {
+  display: flex;
+  gap: 16px;
+}
+.stat-item { font-size: 11px; color: var(--stone); }
+.stat-item strong { color: var(--ink); font-weight: 600; }
+
+/* ── CARD LIST ────────────────────────────────────────────────── */
+.card-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0 16px 24px;
+}
+.card-list::-webkit-scrollbar { width: 4px; }
+.card-list::-webkit-scrollbar-track { background: transparent; }
+.card-list::-webkit-scrollbar-thumb { background: var(--rule); border-radius: 2px; }
+
+.r-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 0;
+  padding: 16px 12px;
+  border-radius: var(--rad);
+  cursor: pointer;
+  transition: background .12s;
+  border-bottom: 1px solid var(--rule2);
+  animation: fadeIn .2s ease both;
+}
+.r-card:last-child { border-bottom: none; }
+.r-card:hover, .r-card.hl { background: var(--cream); }
+.r-card.hidden { display: none !important; }
+@keyframes fadeIn { from { opacity:0; transform: translateY(4px); } to { opacity:1; transform: none; } }
+
+/* status stripe */
+.r-stripe {
+  width: 3px;
+  border-radius: 2px;
+  align-self: stretch;
+  flex-shrink: 0;
+  margin-right: 14px;
+}
+.r-stripe.open   { background: var(--green); }
+.r-stripe.closed { background: var(--rule); }
+
+.r-body { flex: 1; min-width: 0; }
+
+.r-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+
+.r-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.r-badge {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  padding: 2px 7px;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+.r-badge.open   { background: var(--green-bg); color: var(--green); }
+.r-badge.closed { background: var(--rule2);    color: var(--stone); }
+
+.r-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+.r-type  { font-size: 12px; color: var(--stone); }
+.r-dot   { width: 3px; height: 3px; border-radius: 50%; background: var(--rule); flex-shrink: 0; }
+.r-walk  { font-size: 12px; color: var(--blue); font-weight: 500; }
+.r-stars { font-size: 12px; color: var(--stone); }
+
+/* busyness */
+.r-busy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.busy-track {
+  flex: 1;
+  height: 3px;
+  background: var(--rule);
+  border-radius: 2px;
+  max-width: 80px;
+  overflow: hidden;
+}
+.busy-fill { height: 100%; border-radius: 2px; }
+.busy-text { font-size: 11px; color: var(--stone); white-space: nowrap; }
+
+/* actions */
+.r-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.r-link {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--stone);
+  text-decoration: none;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--rule);
+  transition: color .12s, border-color .12s;
+  white-space: nowrap;
+}
+.r-link:hover { color: var(--ink); border-color: var(--ink); }
+
+.r-hours-closed { font-size: 11px; color: var(--stone); margin-top: 4px; font-style: italic; }
+
+#no-results {
+  display: none;
+  padding: 40px 28px;
+  text-align: center;
+  color: var(--stone);
+  font-size: 13px;
+}
+
+/* ── MAP PANEL ────────────────────────────────────────────────── */
+.map-panel {
+  grid-row: 1 / 3;
+  position: relative;
+  overflow: hidden;
+}
+@media (max-width: 800px) {
+  .map-panel { grid-row: auto; height: 360px; }
+}
+#map { width: 100%; height: 100%; }
+
+/* map legend */
+.map-legend {
+  position: absolute;
+  bottom: 24px;
+  left: 16px;
+  z-index: 1000;
+  background: var(--white);
+  border: 1px solid var(--rule);
+  border-radius: var(--rad);
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.08);
+}
+.leg-row { display: flex; align-items: center; gap: 7px; font-size: 11px; color: var(--stone); }
+.leg-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+
+/* leaflet popup overrides */
+.leaflet-popup-content-wrapper {
+  background: var(--white) !important;
+  border: 1px solid var(--rule) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 4px 20px rgba(0,0,0,.12) !important;
+  padding: 0 !important;
+}
+.leaflet-popup-content { margin: 0 !important; padding: 14px 16px !important; min-width: 180px; }
+.leaflet-popup-tip { background: var(--white) !important; }
+.leaflet-popup-close-button { color: var(--stone) !important; top: 8px !important; right: 10px !important; font-size: 18px !important; font-weight: 300 !important; }
+.pop-name  { font-size: 14px; font-weight: 500; color: var(--ink); margin-bottom: 2px; padding-right: 16px; }
+.pop-type  { font-size: 11px; color: var(--stone); margin-bottom: 8px; }
+.pop-row   { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
+.pop-badge { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; padding: 2px 8px; border-radius: 10px; }
+.pop-badge.open   { background: var(--green-bg); color: var(--green); }
+.pop-badge.closed { background: var(--rule2); color: var(--stone); }
+.pop-walk  { font-size: 11px; color: var(--blue); font-weight: 500; }
+.pop-hours { font-size: 11px; color: var(--stone); margin-bottom: 8px; }
+.pop-links { display: flex; gap: 10px; }
+.pop-link  { font-size: 11px; font-weight: 500; color: var(--ink2); text-decoration: none; border-bottom: 1px solid var(--rule); padding-bottom: 1px; }
+.pop-link:hover { color: var(--ink); border-color: var(--ink); }
+.pop-busy-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.pop-busy-track { flex: 1; height: 3px; background: var(--rule); border-radius: 2px; overflow: hidden; }
+.pop-busy-fill { height: 100%; border-radius: 2px; }
+.pop-busy-text { font-size: 11px; color: var(--stone); white-space: nowrap; }
+
+</style>
+</head>
+<body>
+
+<div class="shell">
+
+  <!-- ══ SIDEBAR ══════════════════════════════════════════════════ -->
+  <aside class="sidebar">
+
+    <div class="topbar">
+      <div class="brand">
+        <h1>Eats near <em>The Avenue</em></h1>
+        <span id="clock"></span>
+      </div>
+      <p class="location-line">39 The Avenue · NW6 7NR · within ~1 mile</p>
+    </div>
+
+    <!-- WEATHER -->
+    <div class="weather-strip">
+      <div id="w-emoji" class="w-emoji">☁️</div>
+      <div id="w-temp" class="w-temp">7°</div>
+      <div class="w-info">
+        <div id="w-cond" class="w-cond">Mostly cloudy</div>
+        <div id="w-sub"  class="w-sub">Cold — bring a coat</div>
+      </div>
+      <div id="w-pill" class="w-pill ok">Wrap up</div>
+      <div class="forecast" id="forecast"></div>
+    </div>
+
+    <!-- FILTERS -->
+    <div class="controls">
+      <div class="filter-group">
+        <span class="filter-label">Show</span>
+        <button class="chip on-status" onclick="setStatus('all',this)">All</button>
+        <button class="chip" onclick="setStatus('open',this)">Open now</button>
+        <button class="chip" onclick="setStatus('closed',this)">Closed</button>
+      </div>
+      <div class="filter-group" id="cuisine-chips">
+        <span class="filter-label">Cuisine</span>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- RESULTS HEADER -->
+    <div class="results-hdr">
+      <span class="results-count" id="results-count">38 venues</span>
+      <div class="stats-inline">
+        <span class="stat-item" id="st-open-stat"></span>
+        <span class="stat-item" id="st-nearest-stat"></span>
+      </div>
+    </div>
+
+    <!-- CARD LIST -->
+    <div class="card-list" id="card-list">
+      <div id="no-results">No venues match that filter.</div>
+    </div>
+
+  </aside>
+
+  <!-- ══ MAP ══════════════════════════════════════════════════════ -->
+  <main class="map-panel">
+    <div id="map"></div>
+    <div class="map-legend">
+      <div class="leg-row"><span class="leg-dot" style="background:var(--green)"></span>Open now</div>
+      <div class="leg-row"><span class="leg-dot" style="background:#ccc"></span>Closed</div>
+      <div class="leg-row"><span class="leg-dot" style="background:#c8a96e"></span>You</div>
+    </div>
+  </main>
+
+</div><!-- .shell -->
+
+<script>
+// ══ DATA ═══════════════════════════════════════════════════════════════
+const HOME = { lat: 51.5405479, lng: -0.2123393 };
+
+const RESTAURANTS = [
+  {id:1,name:"The Salusbury Pub",type:"British Gastropub",cuisines:["British","Bar & Drinks"],addr:"50–52 Salusbury Rd",lat:51.5356,lng:-0.2054,rating:4.1,reviews:701,phone:"+44 20 7328 3286",menu:"https://www.thesalusbury.co.uk/food",gmaps:"https://maps.google.com/?q=The+Salusbury+Pub+50+Salusbury+Road+NW6",hours:{0:"12:00–10:30 PM",1:"4:00–11:00 PM",2:"12:00–11:00 PM",3:"12:00–11:00 PM",4:"12:00–12:00 AM",5:"12:00–12:00 AM",6:"12:00–12:00 AM"},oh:12,om:0,ch:22,cm:30,busy:[0,0,0,0,0,0,0,0,5,10,15,30,50,55,45,40,50,60,70,65,55,45,30,10]},
+  {id:2,name:"Casa Felicia",type:"Southern Italian",cuisines:["Italian","Pizza"],addr:"79 Salusbury Rd",lat:51.5356,lng:-0.2050,rating:4.5,reviews:137,phone:"+44 7748 021775",menu:"https://www.google.com/search?q=Casa+Felicia+NW6+menu",gmaps:"https://maps.google.com/?q=Casa+Felicia+79+Salusbury+Road+NW6",hours:{0:"12:00–5:00 PM",1:"6:00–10:00 PM",2:"6:00–10:00 PM",3:"6:00–10:00 PM",4:"6:00–10:00 PM",5:"12:00–10:00 PM",6:"12:00–10:00 PM"},oh:18,om:0,ch:22,cm:0,busy:[0,0,0,0,0,0,0,0,0,0,0,0,20,30,25,20,15,30,60,75,70,55,35,10]},
+  {id:3,name:"SUDU Malaysian Eatery",type:"Malaysian · Halal",cuisines:["Asian"],addr:"30 Salusbury Rd",lat:51.5344,lng:-0.2048,rating:4.7,reviews:540,phone:"+44 20 7624 3829",menu:"https://www.sudurestaurant.co.uk/menu",gmaps:"https://maps.google.com/?q=SUDU+Malaysian+30+Salusbury+Road+NW6",hours:{0:"10:00 AM–9:30 PM",1:"11:30 AM–9:30 PM",2:"11:30 AM–9:30 PM",3:"11:30 AM–9:30 PM",4:"11:30 AM–9:30 PM",5:"10:00 AM–10:00 PM",6:"10:00 AM–10:00 PM"},oh:11,om:30,ch:21,cm:30,busy:[0,0,0,0,0,0,0,0,0,5,15,35,65,60,45,35,45,55,75,80,70,50,25,5]},
+  {id:4,name:"Alice House Queen's Park",type:"Gastropub · Bar",cuisines:["British","Bar & Drinks"],addr:"53–55 Salusbury Rd",lat:51.5348,lng:-0.2046,rating:4.3,reviews:1227,phone:"+44 20 7624 0008",menu:"https://alicehouse.co.uk/queens-park/food",gmaps:"https://maps.google.com/?q=Alice+House+Queens+Park+NW6",hours:{0:"11:00 AM–11:00 PM",1:"11:00 AM–11:30 PM",2:"11:00 AM–11:30 PM",3:"11:00 AM–11:30 PM",4:"11:00 AM–12:00 AM",5:"11:00 AM–1:00 AM",6:"11:00 AM–2:00 AM"},oh:11,om:0,ch:23,cm:0,busy:[0,0,0,0,0,0,0,0,5,15,25,35,55,50,40,40,55,65,75,80,75,65,50,20]},
+  {id:5,name:"Michiko Sushino",type:"Japanese · Sushi",cuisines:["Japanese"],addr:"74 Salusbury Rd",lat:51.5369,lng:-0.2065,rating:4.6,reviews:373,phone:"+44 20 7604 3455",menu:"https://www.google.com/search?q=Michiko+Sushino+NW6+menu",gmaps:"https://maps.google.com/?q=Michiko+Sushino+74+Salusbury+Road+NW6",hours:{0:"Closed",1:"12:00–3:00 & 5:30–10:00 PM",2:"12:00–3:00 & 5:30–10:00 PM",3:"12:00–3:00 & 5:30–10:00 PM",4:"12:00–3:00 & 5:30–10:00 PM",5:"12:00–3:00 & 5:30–10:00 PM",6:"12:00–3:00 & 5:30–10:00 PM"},oh:12,om:0,ch:22,cm:0,busy:[0,0,0,0,0,0,0,0,0,0,5,15,55,60,45,10,15,40,70,75,65,45,20,5]},
+  {id:6,name:"Bob's Café",type:"All-Day Café · Brunch",cuisines:["Cafe","European"],addr:"77 Salusbury Rd",lat:51.5355,lng:-0.2050,rating:4.5,reviews:1065,phone:"+44 20 7372 3442",menu:"https://www.google.com/search?q=Bobs+Cafe+Queens+Park+menu",gmaps:"https://maps.google.com/?q=Bobs+Cafe+77+Salusbury+Road+NW6",hours:{0:"9:00 AM–9:30 PM",1:"8:00 AM–10:00 PM",2:"8:00 AM–10:00 PM",3:"8:00 AM–10:00 PM",4:"8:00 AM–10:00 PM",5:"8:00 AM–10:00 PM",6:"9:00 AM–10:00 PM"},oh:8,om:0,ch:22,cm:0,busy:[0,0,0,0,0,0,0,5,20,50,70,75,70,60,55,50,45,40,45,35,25,15,5,0]},
+  {id:7,name:"GAIL's Bakery",type:"Bakery · Café",cuisines:["Cafe"],addr:"75 Salusbury Rd",lat:51.53545,lng:-0.2050,rating:4.2,reviews:897,phone:"+44 20 3204 0198",menu:"https://gailsbread.co.uk/menus/",gmaps:"https://maps.google.com/?q=GAIL+Bakery+75+Salusbury+Road+NW6",hours:{0:"6:30 AM–7:00 PM",1:"6:00 AM–7:30 PM",2:"6:00 AM–7:30 PM",3:"6:00 AM–7:30 PM",4:"6:00 AM–7:30 PM",5:"6:00 AM–7:30 PM",6:"6:30 AM–7:00 PM"},oh:6,om:0,ch:19,cm:30,busy:[0,0,0,0,0,0,10,35,65,70,60,55,50,45,40,35,30,25,15,5,0,0,0,0]},
+  {id:8,name:"Café Jack's",type:"Café · Diner · Halal",cuisines:["Cafe","European"],addr:"101 Salusbury Rd",lat:51.5362,lng:-0.2055,rating:4.0,reviews:750,phone:"+44 20 3026 8442",menu:"https://www.google.com/search?q=Cafe+Jacks+NW6+menu",gmaps:"https://maps.google.com/?q=Cafe+Jacks+101+Salusbury+Road+NW6",hours:{0:"9:00 AM–10:30 PM",1:"8:00 AM–10:30 PM",2:"8:00 AM–10:30 PM",3:"8:00 AM–10:30 PM",4:"8:00 AM–10:30 PM",5:"8:00 AM–10:30 PM",6:"8:00 AM–10:30 PM"},oh:8,om:0,ch:22,cm:30,busy:[0,0,0,0,0,0,0,5,20,40,55,60,65,60,50,45,40,40,50,45,35,25,10,0]},
+  {id:9,name:"Chicken Valley",type:"Fried Chicken · Takeaway",cuisines:["Takeaway"],addr:"59 Salusbury Rd",lat:51.5349,lng:-0.2046,rating:4.5,reviews:44,phone:"+44 20 4568 5079",menu:"https://www.google.com/search?q=Chicken+Valley+NW6+menu",gmaps:"https://maps.google.com/?q=Chicken+Valley+59+Salusbury+Road+NW6",hours:{0:"10:00 AM–1:00 AM",1:"10:00 AM–1:00 AM",2:"10:00 AM–1:00 AM",3:"10:00 AM–1:00 AM",4:"10:00 AM–1:00 AM",5:"10:00 AM–2:00 AM",6:"10:00 AM–2:00 AM"},oh:10,om:0,ch:25,cm:0,busy:[0,0,0,0,0,0,0,0,0,5,15,30,50,55,45,40,50,60,70,75,70,65,55,30]},
+  {id:10,name:"Pizza Pilgrims",type:"Neapolitan Pizza · Halal",cuisines:["Pizza","Italian"],addr:"43–47 Lonsdale Rd",lat:51.5366,lng:-0.2046,rating:4.8,reviews:1647,phone:"+44 20 3540 3043",menu:"https://pizzapilgrims.co.uk/menus/",gmaps:"https://maps.google.com/?q=Pizza+Pilgrims+43+Lonsdale+Road+NW6",hours:{0:"11:30 AM–9:00 PM",1:"11:30 AM–10:00 PM",2:"11:30 AM–10:00 PM",3:"11:30 AM–10:00 PM",4:"11:30 AM–10:00 PM",5:"11:30 AM–10:30 PM",6:"11:30 AM–10:30 PM"},oh:11,om:30,ch:22,cm:0,busy:[0,0,0,0,0,0,0,0,0,5,10,20,55,65,55,45,50,65,80,85,75,55,25,5]},
+  {id:11,name:"Dark & Light Coffee",type:"Speciality Coffee",cuisines:["Cafe"],addr:"22 College Parade",lat:51.5398,lng:-0.2086,rating:4.8,reviews:246,phone:"+44 20 7450 3549",menu:"https://www.google.com/search?q=Dark+Light+Coffee+NW6+menu",gmaps:"https://maps.google.com/?q=Dark+and+Light+Coffee+22+College+Parade+NW6",hours:{0:"9:00 AM–4:00 PM",1:"7:30 AM–4:00 PM",2:"7:30 AM–4:00 PM",3:"7:30 AM–4:00 PM",4:"7:30 AM–4:00 PM",5:"7:30 AM–4:00 PM",6:"9:00 AM–4:00 PM"},oh:7,om:30,ch:16,cm:0,busy:[0,0,0,0,0,0,0,15,50,70,65,55,45,35,25,15,5,0,0,0,0,0,0,0]},
+  {id:12,name:"Kayan Speciality Coffee",type:"Speciality Coffee",cuisines:["Cafe"],addr:"17 College Parade",lat:51.5401,lng:-0.2087,rating:5.0,reviews:14,phone:"+44 7444 550878",menu:"https://www.google.com/search?q=Kayan+Coffee+NW6+menu",gmaps:"https://maps.google.com/?q=Kayan+Coffee+17+College+Parade+NW6",hours:{0:"7:00 AM–6:00 PM",1:"7:00 AM–7:00 PM",2:"7:00 AM–7:00 PM",3:"7:00 AM–7:00 PM",4:"7:00 AM–7:00 PM",5:"7:00 AM–7:00 PM",6:"7:00 AM–6:00 PM"},oh:7,om:0,ch:19,cm:0,busy:[0,0,0,0,0,0,0,10,40,60,55,45,35,30,25,20,15,10,5,0,0,0,0,0]},
+  {id:13,name:"Al-Warith Restaurant",type:"Iraqi · Middle Eastern",cuisines:["Middle Eastern"],addr:"16 Salusbury Rd",lat:51.5402,lng:-0.2088,rating:4.6,reviews:185,phone:"+44 7516 090042",menu:"https://www.google.com/search?q=Al+Warith+Restaurant+NW6+menu",gmaps:"https://maps.google.com/?q=Al-Warith+Restaurant+16+Salusbury+Road+NW6",hours:{0:"11:00 AM–7:30 PM",1:"11:00 AM–7:30 PM",2:"11:00 AM–7:30 PM",3:"11:00 AM–7:30 PM",4:"11:00 AM–7:30 PM",5:"11:00 AM–7:30 PM",6:"11:00 AM–7:30 PM"},oh:11,om:0,ch:19,cm:30,busy:[0,0,0,0,0,0,0,0,5,10,25,45,55,50,40,35,30,20,10,0,0,0,0,0]},
+  {id:14,name:"Vijay India Restaurant",type:"South Indian · Kerala",cuisines:["Indian"],addr:"49 Willesden Lane",lat:51.5408,lng:-0.2016,rating:4.7,reviews:609,phone:"+44 20 7328 1087",menu:"https://www.google.com/search?q=Vijay+India+NW6+menu",gmaps:"https://maps.google.com/?q=Vijay+India+Restaurant+49+Willesden+Lane+NW6",hours:{0:"12:00–2:45 & 6:00–10:45 PM",1:"12:00–2:45 & 6:00–10:45 PM",2:"12:00–2:45 & 6:00–10:45 PM",3:"12:00–2:45 & 6:00–10:45 PM",4:"12:00–2:45 & 6:00–10:45 PM",5:"12:00–2:45 & 6:00–11:45 PM",6:"12:00–2:45 & 6:00–11:45 PM"},oh:12,om:0,ch:22,cm:45,busy:[0,0,0,0,0,0,0,0,0,0,5,20,60,65,45,10,10,25,65,80,75,60,35,10]},
+  {id:15,name:"Anjanaas Restaurant",type:"South Indian · Dosa",cuisines:["Indian"],addr:"57–59 Willesden Lane",lat:51.5407,lng:-0.2021,rating:4.6,reviews:992,phone:"+44 20 7624 1713",menu:"https://www.google.com/search?q=Anjanaas+Restaurant+NW6+menu",gmaps:"https://maps.google.com/?q=Anjanaas+Restaurant+57+Willesden+Lane+NW6",hours:{0:"12:00–2:30 & 6:00–10:00 PM",1:"Closed",2:"12:00–2:30 & 6:00–10:30 PM",3:"12:00–2:30 & 6:00–10:30 PM",4:"12:00–2:30 & 6:00–10:30 PM",5:"12:00–2:30 & 6:00–11:00 PM",6:"12:00–2:30 & 6:00–11:00 PM"},oh:12,om:0,ch:22,cm:30,busy:[0,0,0,0,0,0,0,0,0,0,5,15,55,60,40,10,10,20,60,75,70,55,30,5]},
+  {id:16,name:"Bombay Flame",type:"Indian · Curry",cuisines:["Indian"],addr:"74 Kingsgate Rd",lat:51.5426,lng:-0.1957,rating:4.5,reviews:342,phone:"+44 20 7625 5522",menu:"https://www.google.com/search?q=Bombay+Flame+NW6+menu",gmaps:"https://maps.google.com/?q=Bombay+Flame+74+Kingsgate+Road+NW6",hours:{0:"5:30–11:30 PM",1:"5:30–11:30 PM",2:"5:30–11:30 PM",3:"5:30–11:30 PM",4:"5:30–11:30 PM",5:"5:30–11:30 PM",6:"5:30–11:30 PM"},oh:17,om:30,ch:23,cm:30,busy:[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5,15,50,70,75,65,45,15]},
+  {id:17,name:"Quartieri",type:"Italian · Pizza",cuisines:["Italian","Pizza"],addr:"300 Kilburn High Rd",lat:51.5443,lng:-0.2007,rating:4.3,reviews:792,phone:"+44 20 7625 8822",menu:"https://www.google.com/search?q=Quartieri+Kilburn+menu",gmaps:"https://maps.google.com/?q=Quartieri+300+Kilburn+High+Road+NW6",hours:{0:"12:00–11:00 PM",1:"12:00–11:00 PM",2:"12:00–11:00 PM",3:"12:00–11:00 PM",4:"12:00–11:00 PM",5:"12:00–11:30 PM",6:"12:00–11:30 PM"},oh:12,om:0,ch:23,cm:0,busy:[0,0,0,0,0,0,0,0,5,10,20,35,60,60,50,45,50,60,75,80,70,55,30,10]},
+  {id:18,name:"Ciao Ciao Italia",type:"Italian · All-Day",cuisines:["Italian","Cafe"],addr:"334 Kilburn High Rd",lat:51.5457,lng:-0.2020,rating:4.2,reviews:137,phone:"+44 20 3659 5210",menu:"https://www.google.com/search?q=Ciao+Ciao+Italia+Kilburn+menu",gmaps:"https://maps.google.com/?q=Ciao+Ciao+Italia+334+Kilburn+High+Road+NW6",hours:{0:"8:00 AM–11:30 PM",1:"8:00 AM–11:30 PM",2:"8:00 AM–11:30 PM",3:"8:00 AM–11:30 PM",4:"8:00 AM–11:30 PM",5:"8:00 AM–11:30 PM",6:"8:00 AM–11:30 PM"},oh:8,om:0,ch:23,cm:30,busy:[0,0,0,0,0,0,0,5,20,35,45,50,55,50,45,40,45,50,55,50,40,30,15,5]},
+  {id:19,name:"Al Arez West Hampstead",type:"Lebanese · Grill",cuisines:["Middle Eastern"],addr:"268 West End Lane",lat:51.5518,lng:-0.1917,rating:4.9,reviews:178,phone:"+44 20 7018 2537",menu:"https://www.google.com/search?q=Al+Arez+West+Hampstead+menu",gmaps:"https://maps.google.com/?q=Al+Arez+268+West+End+Lane+NW6",hours:{0:"9:00 AM–11:30 PM",1:"9:00 AM–11:30 PM",2:"9:00 AM–11:30 PM",3:"9:00 AM–11:30 PM",4:"9:00 AM–11:30 PM",5:"9:00 AM–11:30 PM",6:"9:00 AM–11:30 PM"},oh:9,om:0,ch:23,cm:30,busy:[0,0,0,0,0,0,0,0,10,25,40,50,65,60,55,50,55,65,75,80,75,60,40,15]},
+  {id:20,name:"Took Took",type:"Thai · Pan-Asian",cuisines:["Asian"],addr:"221 West End Lane",lat:51.5487,lng:-0.1913,rating:4.8,reviews:5881,phone:"+44 20 7433 8212",menu:"https://www.took-took.com/menus",gmaps:"https://maps.google.com/?q=Took+Took+221+West+End+Lane+NW6",hours:{0:"12:00–10:45 PM",1:"12:00–11:00 PM",2:"12:00–11:00 PM",3:"12:00–11:00 PM",4:"12:00–11:00 PM",5:"12:00–11:00 PM",6:"12:00–10:45 PM"},oh:12,om:0,ch:23,cm:0,busy:[0,0,0,0,0,0,0,0,0,0,5,15,55,65,55,50,55,65,80,85,80,65,40,10]},
+  {id:21,name:"Bibi Persian Kitchen",type:"Persian · Kebab",cuisines:["Middle Eastern"],addr:"245 West End Lane",lat:51.5497,lng:-0.1917,rating:4.8,reviews:386,phone:"+44 20 7443 9603",menu:"https://www.google.com/search?q=Bibi+Persian+Kitchen+NW6+menu",gmaps:"https://maps.google.com/?q=Bibi+Persian+245+West+End+Lane+NW6",hours:{0:"12:00–10:30 PM",1:"12:00–10:30 PM",2:"12:00–10:30 PM",3:"12:00–10:30 PM",4:"12:00–10:30 PM",5:"12:00–10:30 PM",6:"12:00–10:30 PM"},oh:12,om:0,ch:22,cm:30,busy:[0,0,0,0,0,0,0,0,0,0,5,20,55,60,50,45,50,60,75,80,70,55,30,5]},
+  {id:22,name:"Banana Tree",type:"Pan-Asian · Vegan-Friendly",cuisines:["Asian"],addr:"237–239 West End Lane",lat:51.5496,lng:-0.1917,rating:4.6,reviews:3304,phone:"+44 20 7431 7808",menu:"https://bananatree.co.uk/menus/",gmaps:"https://maps.google.com/?q=Banana+Tree+237+West+End+Lane+NW6",hours:{0:"12:00–10:00 PM",1:"12:00–10:30 PM",2:"12:00–11:00 PM",3:"12:00–11:00 PM",4:"12:00–11:00 PM",5:"12:00–11:00 PM",6:"12:00–10:00 PM"},oh:12,om:0,ch:23,cm:0,busy:[0,0,0,0,0,0,0,0,0,0,5,15,50,60,55,45,50,65,80,85,75,60,35,10]},
+  {id:23,name:"Daakoo Indian",type:"Indian · Takeaway",cuisines:["Indian"],addr:"104 West End Lane",lat:51.5465,lng:-0.1909,rating:4.4,reviews:245,phone:"+44 20 7328 2868",menu:"https://www.google.com/search?q=Daakoo+Indian+NW6+menu",gmaps:"https://maps.google.com/?q=Daakoo+104+West+End+Lane+NW6",hours:{0:"12:00–11:00 PM",1:"12:00–11:00 PM",2:"12:00–11:00 PM",3:"12:00–11:00 PM",4:"12:00–11:00 PM",5:"12:00–11:00 PM",6:"12:00–11:00 PM"},oh:12,om:0,ch:23,cm:0,busy:[0,0,0,0,0,0,0,0,0,0,5,15,45,50,40,35,45,60,70,75,65,50,30,10]},
+  {id:24,name:"The Wet Fish Cafe",type:"European · Brunch",cuisines:["European","Cafe"],addr:"242 West End Lane",lat:51.5512,lng:-0.1913,rating:4.5,reviews:1040,phone:"+44 20 7443 9222",menu:"https://www.google.com/search?q=Wet+Fish+Cafe+NW6+menu",gmaps:"https://maps.google.com/?q=The+Wet+Fish+Cafe+242+West+End+Lane+NW6",hours:{0:"9:00 AM–10:30 PM",1:"9:00 AM–10:30 PM",2:"9:00 AM–10:30 PM",3:"9:00 AM–10:30 PM",4:"9:00 AM–10:30 PM",5:"9:00 AM–10:30 PM",6:"9:00 AM–10:30 PM"},oh:9,om:0,ch:22,cm:30,busy:[0,0,0,0,0,0,0,0,10,30,55,65,65,60,55,50,50,55,60,55,45,30,10,0]},
+  {id:25,name:"Zia Lucia",type:"Neapolitan Pizza",cuisines:["Pizza","Italian"],addr:"238 West End Lane",lat:51.5511,lng:-0.1913,rating:4.4,reviews:557,phone:"+44 20 3737 9557",menu:"https://www.zialucia.com/menus/",gmaps:"https://maps.google.com/?q=Zia+Lucia+238+West+End+Lane+NW6",hours:{0:"12:00–10:30 PM",1:"12:00–10:30 PM",2:"12:00–10:30 PM",3:"12:00–10:30 PM",4:"12:00–10:30 PM",5:"12:00–10:30 PM",6:"12:00–10:30 PM"},oh:12,om:0,ch:22,cm:30,busy:[0,0,0,0,0,0,0,0,0,0,5,15,55,65,50,45,50,65,80,80,70,50,25,5]},
+  {id:26,name:"Alice House West Hampstead",type:"British · Bar & Kitchen",cuisines:["British","Bar & Drinks"],addr:"283–285 West End Lane",lat:51.5509,lng:-0.1917,rating:4.2,reviews:1247,phone:"+44 20 7431 8818",menu:"https://alicehouse.co.uk/west-hampstead/food",gmaps:"https://maps.google.com/?q=Alice+House+West+Hampstead+NW6",hours:{0:"11:00 AM–10:00 PM",1:"11:00 AM–11:00 PM",2:"11:00 AM–11:00 PM",3:"11:00 AM–11:00 PM",4:"11:00 AM–12:00 AM",5:"11:00 AM–1:00 AM",6:"10:00 AM–2:00 AM"},oh:11,om:0,ch:23,cm:0,busy:[0,0,0,0,0,0,0,0,5,15,25,40,55,50,45,45,55,65,75,80,75,65,50,20]},
+  {id:27,name:"12th Street Burgers",type:"American · Burgers",cuisines:["Burgers"],addr:"311 West End Lane",lat:51.5515,lng:-0.1923,rating:4.9,reviews:236,phone:null,menu:"https://www.google.com/search?q=12th+Street+Burgers+NW6+menu",gmaps:"https://maps.google.com/?q=12th+Street+Burgers+311+West+End+Lane+NW6",hours:{0:"9:30 AM–12:00 AM",1:"9:30 AM–12:00 AM",2:"9:30 AM–12:00 AM",3:"9:30 AM–12:00 AM",4:"9:30 AM–12:00 AM",5:"9:30 AM–12:00 AM",6:"9:30 AM–12:00 AM"},oh:9,om:30,ch:24,cm:0,busy:[0,0,0,0,0,0,0,0,5,15,30,45,60,65,55,50,55,65,75,80,70,55,35,15]},
+  {id:28,name:"Dany's Kitchen & Bar",type:"Contemporary · Cocktails",cuisines:["European","Bar & Drinks"],addr:"329 West End Lane",lat:51.5519,lng:-0.1928,rating:4.9,reviews:115,phone:"+44 20 7671 6492",menu:"https://www.google.com/search?q=Danys+Kitchen+Bar+NW6+menu",gmaps:"https://maps.google.com/?q=Danys+Kitchen+Bar+329+West+End+Lane+NW6",hours:{0:"Closed",1:"4:00–11:00 PM",2:"4:00–11:00 PM",3:"4:00–11:00 PM",4:"4:00–11:00 PM",5:"12:00–11:30 PM",6:"12:00–11:30 PM"},oh:16,om:0,ch:23,cm:0,busy:[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5,15,50,70,75,65,45,15]},
+  {id:29,name:"TuGo Turkish Kitchen",type:"Turkish · Grill",cuisines:["Middle Eastern"],addr:"324 West End Lane",lat:51.5527,lng:-0.1893,rating:5.0,reviews:190,phone:"+44 20 8149 3003",menu:"https://www.google.com/search?q=TuGo+Turkish+NW6+menu",gmaps:"https://maps.google.com/?q=TuGo+Turkish+324+West+End+Lane+NW6",hours:{0:"11:30 AM–9:00 PM",1:"11:30 AM–10:30 PM",2:"11:30 AM–10:30 PM",3:"11:30 AM–10:30 PM",4:"11:30 AM–10:30 PM",5:"11:30 AM–10:30 PM",6:"11:30 AM–10:30 PM"},oh:11,om:30,ch:22,cm:30,busy:[0,0,0,0,0,0,0,0,0,5,15,35,60,65,55,45,50,60,70,75,65,50,25,5]},
+  {id:30,name:"Kiyoto Sushi",type:"Japanese · Sushi",cuisines:["Japanese"],addr:"335 West End Lane",lat:51.5520,lng:-0.1931,rating:4.7,reviews:488,phone:"+44 20 7018 6670",menu:"https://www.google.com/search?q=Kiyoto+Sushi+NW6+menu",gmaps:"https://maps.google.com/?q=Kiyoto+Sushi+335+West+End+Lane+NW6",hours:{0:"12:00–3:00 & 5:00–10:00 PM",1:"12:00–3:00 & 5:00–10:00 PM",2:"12:00–3:00 & 5:00–10:00 PM",3:"12:00–3:00 & 5:00–10:00 PM",4:"12:00–3:00 & 5:00–10:00 PM",5:"12:00–3:00 & 5:00–10:00 PM",6:"12:00–3:00 & 5:00–10:00 PM"},oh:12,om:0,ch:22,cm:0,busy:[0,0,0,0,0,0,0,0,0,0,5,15,55,65,45,10,10,40,70,75,65,45,20,5]},
+  {id:31,name:"ONE75 Cocktail Bar",type:"Cocktail Bar · Cicchetti",cuisines:["Bar & Drinks"],addr:"175 West End Lane",lat:51.5463,lng:-0.1914,rating:4.9,reviews:328,phone:null,menu:"https://www.google.com/search?q=ONE75+Cocktail+Bar+NW6+menu",gmaps:"https://maps.google.com/?q=ONE75+Cocktail+Bar+175+West+End+Lane+NW6",hours:{0:"Closed",1:"5:00 PM–12:00 AM",2:"5:00 PM–1:00 AM",3:"5:00 PM–3:00 AM",4:"5:00 PM–3:00 AM",5:"5:00 PM–3:00 AM",6:"Closed"},oh:17,om:0,ch:24,cm:0,busy:[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5,10,35,60,80,90,85,55]},
+  {id:32,name:"The Tiffin Tin",type:"Indian · Takeaway",cuisines:["Indian"],addr:"83 Mill Lane",lat:51.5521,lng:-0.1957,rating:4.7,reviews:689,phone:"+44 20 7431 3444",menu:"https://www.thetiffintinwesth.com/menu",gmaps:"https://maps.google.com/?q=The+Tiffin+Tin+83+Mill+Lane+NW6",hours:{0:"4:00–10:30 PM",1:"5:00–11:00 PM",2:"5:00–11:00 PM",3:"5:00–11:00 PM",4:"5:00–11:00 PM",5:"3:00–11:00 PM",6:"3:00–11:00 PM"},oh:17,om:0,ch:23,cm:0,busy:[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5,20,55,75,70,55,30,5]},
+  {id:33,name:"French Society",type:"French · Bistro",cuisines:["European"],addr:"77 Mill Lane",lat:51.5521,lng:-0.1960,rating:4.8,reviews:112,phone:"+44 20 3518 7540",menu:"https://www.google.com/search?q=French+Society+NW6+menu",gmaps:"https://maps.google.com/?q=French+Society+77+Mill+Lane+NW6",hours:{0:"Closed",1:"6:00–9:30 PM",2:"6:00–9:30 PM",3:"6:00–9:30 PM",4:"6:00–9:30 PM",5:"12:00–9:30 PM",6:"Closed"},oh:18,om:0,ch:21,cm:30,busy:[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5,40,70,70,50,20,0]},
+  {id:34,name:"Sunny's Pizza",type:"Artisan Pizza",cuisines:["Pizza"],addr:"82 Fortune Green Rd",lat:51.5545,lng:-0.1965,rating:5.0,reviews:59,phone:"+44 7454 817147",menu:"https://www.google.com/search?q=Sunnys+Pizza+NW6+menu",gmaps:"https://maps.google.com/?q=Sunnys+Pizza+82+Fortune+Green+Road+NW6",hours:{0:"12:30–9:00 PM",1:"Closed",2:"Closed",3:"Closed",4:"5:00–10:00 PM",5:"4:00–11:00 PM",6:"12:30–11:00 PM"},oh:17,om:0,ch:22,cm:0,busy:[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5,15,50,70,65,50,20,0]},
+  {id:35,name:"Lamassu Cafe",type:"Café · Brunch",cuisines:["Cafe","Middle Eastern"],addr:"86 Fortune Green Rd",lat:51.5546,lng:-0.1966,rating:4.9,reviews:118,phone:"+44 7572 116126",menu:"https://www.google.com/search?q=Lamassu+Cafe+NW6+menu",gmaps:"https://maps.google.com/?q=Lamassu+Cafe+86+Fortune+Green+Road+NW6",hours:{0:"9:00 AM–10:00 PM",1:"9:00 AM–10:00 PM",2:"9:00 AM–10:00 PM",3:"9:00 AM–10:00 PM",4:"9:00 AM–10:00 PM",5:"9:00 AM–10:00 PM",6:"9:00 AM–10:00 PM"},oh:9,om:0,ch:22,cm:0,busy:[0,0,0,0,0,0,0,0,10,30,50,55,55,50,45,40,35,30,25,15,5,0,0,0]},
+  {id:36,name:"Bombay Nights",type:"Indian · Bar & Grill",cuisines:["Indian","Bar & Drinks"],addr:"90 Fortune Green Rd",lat:51.5548,lng:-0.1966,rating:4.4,reviews:284,phone:"+44 20 7435 0163",menu:"https://www.bombay-nights.co.uk/menu",gmaps:"https://maps.google.com/?q=Bombay+Nights+90+Fortune+Green+Road+NW6",hours:{0:"5:00–11:00 PM",1:"5:00–11:00 PM",2:"5:00–11:00 PM",3:"5:00–11:00 PM",4:"5:00–11:00 PM",5:"5:00–11:30 PM",6:"5:00–11:30 PM"},oh:17,om:0,ch:23,cm:0,busy:[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5,15,50,70,75,65,45,15]},
+  {id:37,name:"Carmel Queen's Park",type:"Mediterranean · Israeli",cuisines:["Middle Eastern"],addr:"23–25 Lonsdale Rd",lat:51.5372,lng:-0.2034,rating:4.8,reviews:2587,phone:"+44 20 3848 2090",menu:"https://carmelrestaurants.co.uk/queens-park/",gmaps:"https://maps.google.com/?q=Carmel+Queens+Park+23+Lonsdale+Road+NW6",hours:{0:"10:00 AM–10:00 PM",1:"Closed",2:"12:00–10:30 PM",3:"12:00–10:30 PM",4:"12:00–10:30 PM",5:"12:00–10:30 PM",6:"10:00 AM–10:30 PM"},oh:12,om:0,ch:22,cm:30,busy:[0,0,0,0,0,0,0,0,5,15,35,60,70,65,55,50,55,65,80,85,75,60,35,10]},
+  {id:38,name:"The Khas Lounge",type:"Indian · Fine Dining",cuisines:["Indian"],addr:"39–41 Chamberlayne Rd",lat:51.5319,lng:-0.2172,rating:4.8,reviews:480,phone:"+44 20 3340 9544",menu:"https://www.thekhaslounge.co.uk/menu",gmaps:"https://maps.google.com/?q=The+Khas+Lounge+39+Chamberlayne+Road+NW10",hours:{0:"5:30–11:30 PM",1:"5:30–11:30 PM",2:"5:30–11:30 PM",3:"5:30–11:30 PM",4:"5:30–11:30 PM",5:"5:30–11:30 PM",6:"5:30–11:30 PM"},oh:17,om:30,ch:23,cm:30,busy:[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5,10,45,70,75,65,40,10]},
+
+  // ── CHAMBERLAYNE ROAD ───────────────────────────────────────────────
+  {id:39,name:"Sacro Cuore Pizza",type:"Neapolitan Pizza",cuisines:["Pizza","Italian"],addr:"45 Chamberlayne Rd",lat:51.5321,lng:-0.2173,rating:4.4,reviews:861,phone:"+44 20 8960 8558",menu:"https://www.google.com/search?q=Sacro+Cuore+Pizza+Chamberlayne+Road+NW10+menu",gmaps:"https://maps.google.com/?q=Sacro+Cuore+Pizza+45+Chamberlayne+Road+NW10",hours:{0:"12:00–10:30 PM",1:"12:00–10:30 PM",2:"12:00–10:30 PM",3:"12:00–10:30 PM",4:"12:00–10:30 PM",5:"12:00–11:00 PM",6:"12:00–11:00 PM"},oh:12,om:0,ch:22,cm:30,busy:[0,0,0,0,0,0,0,0,0,5,10,20,55,65,55,45,50,65,80,85,75,55,30,5]},
+  {id:40,name:"Polanco Mexican Restaurant",type:"Mexican · Tacos",cuisines:["Mexican"],addr:"43 Chamberlayne Rd",lat:51.5320,lng:-0.2173,rating:4.9,reviews:251,phone:"+44 20 4568 5398",menu:"https://www.google.com/search?q=Polanco+Mexican+Kensal+Rise+menu",gmaps:"https://maps.google.com/?q=Polanco+Mexican+43+Chamberlayne+Road+NW10",hours:{0:"12:00–3:00 & 5:30–9:30 PM",1:"Closed",2:"5:30–11:00 PM",3:"5:30–11:00 PM",4:"5:30–11:00 PM",5:"5:30 PM–12:00 AM",6:"12:00–3:00 & 5:30–11:00 PM"},oh:17,om:30,ch:23,cm:0,busy:[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5,15,55,75,80,70,45,15]},
+  {id:41,name:"Shishlique",type:"Turkish · Kebab · Halal",cuisines:["Middle Eastern"],addr:"55 Chamberlayne Rd",lat:51.5332,lng:-0.2182,rating:4.6,reviews:642,phone:"+44 20 8968 8777",menu:"https://www.google.com/search?q=Shishlique+Chamberlayne+Road+NW10+menu",gmaps:"https://maps.google.com/?q=Shishlique+55+Chamberlayne+Road+NW10",hours:{0:"11:00 AM–10:00 PM",1:"11:00 AM–11:00 PM",2:"11:00 AM–11:00 PM",3:"11:00 AM–11:00 PM",4:"11:00 AM–11:00 PM",5:"11:00 AM–11:00 PM",6:"11:00 AM–11:00 PM"},oh:11,om:0,ch:23,cm:0,busy:[0,0,0,0,0,0,0,0,5,15,30,45,60,65,55,50,55,65,75,80,70,55,35,10]},
+  {id:42,name:"Crab Lab",type:"Seafood · Cajun Boil",cuisines:["Seafood"],addr:"8 Chamberlayne Rd",lat:51.5304,lng:-0.2165,rating:4.7,reviews:510,phone:"+44 20 4619 7622",menu:"https://www.google.com/search?q=Crab+Lab+Kensal+Rise+menu",gmaps:"https://maps.google.com/?q=Crab+Lab+8+Chamberlayne+Road+NW10",hours:{0:"3:30–10:00 PM",1:"Closed",2:"3:30–10:00 PM",3:"3:30–10:00 PM",4:"3:30–10:00 PM",5:"3:30–10:00 PM",6:"1:30–10:00 PM"},oh:15,om:30,ch:22,cm:0,busy:[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,10,30,55,75,80,70,50,25,5]},
+  {id:43,name:"Curry Nights",type:"Indian · Takeaway",cuisines:["Indian"],addr:"58 Chamberlayne Rd",lat:51.5319,lng:-0.2177,rating:4.2,reviews:245,phone:"+44 20 8964 5725",menu:"https://www.google.com/search?q=Curry+Nights+Chamberlayne+Road+NW10+menu",gmaps:"https://maps.google.com/?q=Curry+Nights+58+Chamberlayne+Road+NW10",hours:{0:"5:30 PM–12:00 AM",1:"5:30 PM–12:00 AM",2:"5:30 PM–12:00 AM",3:"5:30 PM–12:00 AM",4:"5:30 PM–12:00 AM",5:"5:30 PM–12:00 AM",6:"5:30 PM–12:00 AM"},oh:17,om:30,ch:24,cm:0,busy:[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,5,15,50,70,70,55,35,15]},
+  {id:44,name:"Taste of Chamberlayne",type:"Café · Brunch",cuisines:["Cafe","European"],addr:"63 Chamberlayne Rd",lat:51.5334,lng:-0.2183,rating:4.5,reviews:148,phone:"+44 20 8964 1384",menu:"https://www.google.com/search?q=Taste+of+Chamberlayne+NW10+menu",gmaps:"https://maps.google.com/?q=Taste+of+Chamberlayne+63+Chamberlayne+Road+NW10",hours:{0:"8:00 AM–6:00 PM",1:"8:00 AM–6:00 PM",2:"8:00 AM–6:00 PM",3:"8:00 AM–6:00 PM",4:"8:00 AM–6:00 PM",5:"8:00 AM–6:00 PM",6:"8:00 AM–6:00 PM"},oh:8,om:0,ch:18,cm:0,busy:[0,0,0,0,0,0,0,5,25,50,65,60,55,45,35,25,15,5,0,0,0,0,0,0]},
+  {id:45,name:"Mineiro Café",type:"Brazilian · Café",cuisines:["Cafe","European"],addr:"49 Chamberlayne Rd",lat:51.5331,lng:-0.2181,rating:4.5,reviews:469,phone:"+44 20 8968 9348",menu:"https://www.google.com/search?q=Mineiro+Cafe+Chamberlayne+Road+NW10+menu",gmaps:"https://maps.google.com/?q=Mineiro+Cafe+49+Chamberlayne+Road+NW10",hours:{0:"8:00 AM–7:00 PM",1:"7:00 AM–10:00 PM",2:"7:00 AM–10:00 PM",3:"7:00 AM–10:00 PM",4:"7:00 AM–10:00 PM",5:"7:00 AM–10:00 PM",6:"7:00 AM–10:00 PM"},oh:7,om:0,ch:22,cm:0,busy:[0,0,0,0,0,0,0,10,35,55,60,55,50,45,40,35,40,45,50,40,25,10,0,0]},
+  {id:46,name:"The Chamberlayne",type:"British Gastropub",cuisines:["British","Bar & Drinks"],addr:"83 Chamberlayne Rd",lat:51.5341,lng:-0.2187,rating:4.3,reviews:737,phone:"+44 20 3935 9204",menu:"https://www.google.com/search?q=The+Chamberlayne+Gastropub+NW10+menu",gmaps:"https://maps.google.com/?q=The+Chamberlayne+83+Chamberlayne+Road+NW10",hours:{0:"12:00–10:30 PM",1:"12:00–11:00 PM",2:"12:00–11:00 PM",3:"12:00–11:00 PM",4:"12:00–11:00 PM",5:"12:00–11:00 PM",6:"12:00–11:00 PM"},oh:12,om:0,ch:23,cm:0,busy:[0,0,0,0,0,0,0,0,5,15,25,35,55,55,50,50,60,70,75,80,70,60,40,15]},
+  {id:47,name:"Cable Co",type:"Speciality Coffee",cuisines:["Cafe"],addr:"Bridge House, Chamberlayne Rd",lat:51.5348,lng:-0.2195,rating:4.5,reviews:251,phone:null,menu:"https://www.google.com/search?q=Cable+Co+Coffee+Chamberlayne+Road+NW10+menu",gmaps:"https://maps.google.com/?q=Cable+Co+Coffee+Chamberlayne+Road+NW10",hours:{0:"8:30 AM–4:00 PM",1:"7:00 AM–4:00 PM",2:"7:00 AM–4:00 PM",3:"7:00 AM–4:00 PM",4:"7:00 AM–4:00 PM",5:"7:00 AM–4:00 PM",6:"8:00 AM–4:00 PM"},oh:7,om:0,ch:16,cm:0,busy:[0,0,0,0,0,0,0,15,50,65,60,50,40,30,20,10,0,0,0,0,0,0,0,0]},
+  {id:48,name:"Wildcard",type:"Café · Coffee",cuisines:["Cafe"],addr:"30 Chamberlayne Rd",lat:51.5309,lng:-0.2169,rating:4.7,reviews:191,phone:"+44 20 8962 0219",menu:"https://www.google.com/search?q=Wildcard+Cafe+Chamberlayne+Road+NW10+menu",gmaps:"https://maps.google.com/?q=Wildcard+30+Chamberlayne+Road+NW10",hours:{0:"8:00 AM–4:00 PM",1:"7:00 AM–3:00 PM",2:"7:00 AM–3:00 PM",3:"7:00 AM–3:00 PM",4:"7:00 AM–3:00 PM",5:"7:00 AM–3:00 PM",6:"8:00 AM–4:00 PM"},oh:7,om:0,ch:16,cm:0,busy:[0,0,0,0,0,0,0,10,40,60,55,45,35,25,15,5,0,0,0,0,0,0,0,0]},
+  {id:49,name:"Vera's",type:"Bakery · Café · Deli",cuisines:["Cafe"],addr:"68 Chamberlayne Rd",lat:51.5323,lng:-0.2180,rating:4.8,reviews:38,phone:"+44 20 3755 0609",menu:"https://www.google.com/search?q=Veras+Bakery+Kensal+Rise+NW10+menu",gmaps:"https://maps.google.com/?q=Veras+68+Chamberlayne+Road+NW10",hours:{0:"9:30 AM–3:00 PM",1:"8:00 AM–6:30 PM",2:"8:00 AM–6:30 PM",3:"8:00 AM–6:30 PM",4:"8:00 AM–6:30 PM",5:"8:00 AM–6:30 PM",6:"8:00 AM–9:00 PM"},oh:8,om:0,ch:18,cm:30,busy:[0,0,0,0,0,0,0,5,25,50,60,55,50,40,30,20,15,10,5,0,0,0,0,0]},
+  {id:50,name:"D'BROA",type:"Brazilian Café · Coffee",cuisines:["Cafe","European"],addr:"114 Chamberlayne Rd",lat:51.5353,lng:-0.2203,rating:4.4,reviews:339,phone:null,menu:"https://www.google.com/search?q=DBROA+Cafe+Chamberlayne+Road+NW10+menu",gmaps:"https://maps.google.com/?q=D+BROA+114+Chamberlayne+Road+NW10",hours:{0:"8:00 AM–6:00 PM",1:"7:30 AM–6:00 PM",2:"7:30 AM–6:00 PM",3:"7:30 AM–6:00 PM",4:"7:30 AM–6:00 PM",5:"7:30 AM–6:00 PM",6:"8:00 AM–6:00 PM"},oh:7,om:30,ch:18,cm:0,busy:[0,0,0,0,0,0,0,10,35,55,60,55,50,40,30,20,10,5,0,0,0,0,0,0]},
+  {id:51,name:"Arthur's Café",type:"British Café · Breakfast",cuisines:["Cafe","British"],addr:"Station Terrace, Kensal Rise",lat:51.5342,lng:-0.2195,rating:4.7,reviews:552,phone:"+44 20 8968 4243",menu:"https://www.google.com/search?q=Arthurs+Cafe+Kensal+Rise+Station+Terrace+menu",gmaps:"https://maps.google.com/?q=Arthurs+Cafe+Station+Terrace+NW10",hours:{0:"6:00 AM–6:00 PM",1:"6:00 AM–6:00 PM",2:"6:00 AM–6:00 PM",3:"6:00 AM–6:00 PM",4:"6:00 AM–6:00 PM",5:"6:00 AM–6:00 PM",6:"6:00 AM–6:00 PM"},oh:6,om:0,ch:18,cm:0,busy:[0,0,0,0,0,0,10,40,65,70,60,55,50,45,35,25,15,5,0,0,0,0,0,0]},
+  {id:52,name:"Morty & Bob's",type:"Café · Bar · Brunch",cuisines:["Cafe","Bar & Drinks","Burgers"],addr:"118 College Rd, Kensal Rise",lat:51.5357,lng:-0.2263,rating:4.6,reviews:279,phone:"+44 20 8960 8208",menu:"https://www.google.com/search?q=Morty+Bobs+Kensal+Rise+menu",gmaps:"https://maps.google.com/?q=Morty+and+Bobs+118+College+Road+NW10",hours:{0:"9:00 AM–5:00 PM",1:"8:00 AM–5:00 PM",2:"8:00 AM–5:00 PM",3:"8:00 AM–5:00 PM",4:"8:00 AM–5:00 PM",5:"8:00 AM–5:00 PM",6:"9:00 AM–5:00 PM"},oh:8,om:0,ch:17,cm:0,busy:[0,0,0,0,0,0,0,5,20,45,60,65,60,50,40,30,15,5,0,0,0,0,0,0]},
+  {id:53,name:"Mr Pizza & Burgers",type:"Pizza · Burgers · Halal",cuisines:["Pizza","Burgers","Takeaway"],addr:"16 Chamberlayne Rd",lat:51.5306,lng:-0.2166,rating:4.1,reviews:251,phone:"+44 20 8964 4444",menu:"https://www.google.com/search?q=Mr+Pizza+Burgers+Chamberlayne+Road+NW10+menu",gmaps:"https://maps.google.com/?q=Mr+Pizza+Burgers+16+Chamberlayne+Road+NW10",hours:{0:"11:30 AM–1:00 AM",1:"11:30 AM–1:00 AM",2:"11:30 AM–1:00 AM",3:"11:30 AM–1:00 AM",4:"11:30 AM–1:00 AM",5:"11:30 AM–2:00 AM",6:"11:30 AM–2:00 AM"},oh:11,om:30,ch:25,cm:0,busy:[0,0,0,0,0,0,0,0,5,15,25,35,50,55,50,45,55,65,70,75,65,55,40,20]},
+  {id:54,name:"Imz's Kitchen",type:"Burgers · Chicken · Takeaway",cuisines:["Burgers","Takeaway"],addr:"24 Station Terrace, Kensal Rise",lat:51.5336,lng:-0.2191,rating:5.0,reviews:21,phone:"+44 7919 052805",menu:"https://www.google.com/search?q=Imzs+Kitchen+Kensal+Rise+menu",gmaps:"https://maps.google.com/?q=Imzs+Kitchen+24+Station+Terrace+NW10",hours:{0:"12:00 PM–4:00 AM",1:"12:00 PM–2:00 AM",2:"12:00 PM–2:00 AM",3:"12:00 PM–2:00 AM",4:"12:00 PM–2:00 AM",5:"12:00 PM–4:00 AM",6:"12:00 PM–4:00 AM"},oh:12,om:0,ch:26,cm:0,busy:[0,0,0,0,0,0,0,0,0,5,15,25,40,45,40,40,50,60,70,75,70,65,55,40]},
+];
+
+const CUISINES = ["Middle Eastern","Asian","Japanese","European","British","Italian","Pizza","Indian","Mexican","Seafood","Burgers","Bar & Drinks","Cafe","Takeaway"];
+
+// ── HELPERS ────────────────────────────────────────────────────────────
+function haversine(la1,lo1,la2,lo2){const R=6371000,r=x=>x*Math.PI/180,dL=r(la2-la1),dl=r(lo2-lo1);const a=Math.sin(dL/2)**2+Math.cos(r(la1))*Math.cos(r(la2))*Math.sin(dl/2)**2;return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));}
+const wMins = m => Math.round(m/80);
+const wLabel = m => { const n=wMins(m); return n<=1?'1 min':`${n} min`; };
+const fToC = f => Math.round((f-32)*5/9);
+
+function isOpen(r) {
+  const now=new Date(), day=now.getDay(), h=r.hours[day]||'';
+  if(h.toLowerCase()==='closed') return false;
+  const cur=now.getHours()*60+now.getMinutes();
+  return cur>=r.oh*60+r.om && cur<r.ch*60+r.cm;
+}
+function todayH(r) { return r.hours[new Date().getDay()]||'—'; }
+function nextOpen(r) {
+  const t=new Date().getDay(), dn=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  for(let i=1;i<=7;i++){const x=(t+i)%7;if((r.hours[x]||'').toLowerCase()!=='closed')return`Opens ${i===1?'tomorrow':dn[x]}`;}
+  return 'Hours unclear';
+}
+function busyInfo(r) {
+  const pct=(r.busy||[])[new Date().getHours()]||0;
+  let label='', color='';
+  if(pct===0)        {label='';            color='';}
+  else if(pct<=20)   {label='Quiet';       color='#16a34a';}
+  else if(pct<=45)   {label='Fairly quiet';color='#65a30d';}
+  else if(pct<=65)   {label='Busy';        color='#d97706';}
+  else if(pct<=80)   {label='Very busy';   color='#ea580c';}
+  else               {label='Packed';      color='#dc2626';}
+  return {pct, label, color};
+}
+
+// ── WEATHER ────────────────────────────────────────────────────────────
+const WX = {tempF:43.5, cond:'Mostly cloudy', forecast:[{d:'Fri',r:35,h:51.6},{d:'Sat',r:40,h:49.6},{d:'Sun',r:20,h:50.1},{d:'Mon',r:10,h:54.6}]};
+function wIcon(c){c=(c||'').toLowerCase();if(c.includes('rain'))return'🌧️';if(c.includes('thunder'))return'⛈️';if(c.includes('snow'))return'🌨️';if(c.includes('cloud')||c.includes('overcast'))return'☁️';if(c.includes('sun')||c.includes('clear'))return'☀️';if(c.includes('fog'))return'🌫️';return'🌤️';}
+
+function renderWeather(){
+  const C=fToC(WX.tempF);
+  document.getElementById('w-emoji').textContent=wIcon(WX.cond);
+  document.getElementById('w-temp').textContent=C+'°';
+  document.getElementById('w-cond').textContent=WX.cond;
+  const raining=WX.cond.toLowerCase().includes('rain');
+  const pill=document.getElementById('w-pill'), sub=document.getElementById('w-sub');
+  if(!raining&&C>=9){pill.className='w-pill good';pill.textContent='Fine to head out';sub.textContent='Light jacket should do it';}
+  else if(C>=4){pill.className='w-pill ok';pill.textContent='Wrap up';sub.textContent='Cold tonight — bring a coat';}
+  else{pill.className='w-pill bad';pill.textContent='Stay in';sub.textContent='Unpleasant out there';}
+  document.getElementById('forecast').innerHTML=WX.forecast.map(f=>`
+    <div class="fc-day">
+      <span class="fc-d">${f.d}</span>
+      <span class="fc-t">${fToC(f.h)}°</span>
+      <span class="fc-r">${f.r}%</span>
+    </div>`).join('');
+}
+
+// ── MAP ────────────────────────────────────────────────────────────────
+let map, markers={};
+
+function initMap(){
+  map=L.map('map',{center:[51.542,-0.203],zoom:14,zoomControl:true,attributionControl:false});
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{maxZoom:19,subdomains:'abcd'}).addTo(map);
+  L.control.attribution({prefix:false,position:'bottomright'})
+    .addAttribution('© <a href="https://www.openstreetmap.org/copyright" style="color:#999">OSM</a> · <a href="https://carto.com" style="color:#999">CARTO</a>')
+    .addTo(map);
+  // Home pin
+  const homeIcon=L.divIcon({
+    html:`<div style="position:relative;width:20px;height:20px">
+      <div style="position:absolute;inset:-6px;border-radius:50%;background:rgba(200,169,110,.2);animation:homePulse 2s ease infinite"></div>
+      <div style="width:20px;height:20px;background:#c8a96e;border:2.5px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 8px rgba(0,0,0,.2)"></div>
+    </div>`,
+    iconSize:[20,20],iconAnchor:[10,20],className:''
+  });
+  L.marker([HOME.lat,HOME.lng],{icon:homeIcon,zIndexOffset:1000}).addTo(map)
+    .bindPopup('<div class="pop-name">39 The Avenue</div><div class="pop-type">Your location · NW6 7NR</div>');
+}
+
+function makePin(open){
+  const c=open?'#16a34a':'#d1d5db', border=open?'#fff':'#f3f4f6', shadow=open?'rgba(22,163,74,.3)':'rgba(0,0,0,.08)';
+  return L.divIcon({
+    html:`<div style="width:12px;height:12px;border-radius:50%;background:${c};border:2px solid ${border};box-shadow:0 0 0 3px ${shadow},0 1px 4px rgba(0,0,0,.15)"></div>`,
+    iconSize:[12,12],iconAnchor:[6,6],className:''
+  });
+}
+
+function refreshMarkers(enriched){
+  Object.values(markers).forEach(m=>map.removeLayer(m));
+  markers={};
+  enriched.forEach(r=>{
+    const bz=busyInfo(r);
+    const busyHTML=r.isOpen&&bz.pct>0?`<div class="pop-busy-row"><div class="pop-busy-track"><div class="pop-busy-fill" style="width:${bz.pct}%;background:${bz.color}"></div></div><span class="pop-busy-text">${bz.label}</span></div>`:'';
+    const mk=L.marker([r.lat,r.lng],{icon:makePin(r.isOpen)}).addTo(map);
+    mk.bindPopup(`
+      <div class="pop-name">${r.name}</div>
+      <div class="pop-type">${r.type} · ${r.addr}</div>
+      <div class="pop-row">
+        <span class="pop-badge ${r.isOpen?'open':'closed'}">${r.isOpen?'Open':'Closed'}</span>
+        <span class="pop-walk">🚶 ${r.walkLabel}</span>
+        <span style="font-size:11px;color:var(--stone)">⭐ ${r.rating}</span>
+      </div>
+      <div class="pop-hours">${todayH(r)}</div>
+      ${busyHTML}
+      <div class="pop-links">
+        <a class="pop-link" href="${r.menu}" target="_blank">Menu</a>
+        <a class="pop-link" href="${r.gmaps}" target="_blank">Google Maps</a>
+        ${r.phone?`<a class="pop-link" href="tel:${r.phone}">Call</a>`:''}
+      </div>`,{maxWidth:240});
+    mk.on('click',()=>highlightCard(r.id));
+    markers[r.id]=mk;
+  });
+}
+
+function highlightCard(id){
+  document.querySelectorAll('.r-card').forEach(c=>c.classList.remove('hl'));
+  const c=document.getElementById('c'+id);
+  if(c){c.classList.add('hl');c.scrollIntoView({behavior:'smooth',block:'nearest'});}
+}
+
+// ── FILTERS ────────────────────────────────────────────────────────────
+let activeStatus='all', activeCuisine='all';
+
+function buildCuisineChips(){
+  const wrap=document.getElementById('cuisine-chips');
+  const all=document.createElement('button');
+  all.className='chip on-cuisine'; all.textContent='All';
+  all.onclick=()=>setCuisine('all',all);
+  wrap.appendChild(all);
+  CUISINES.forEach(c=>{
+    const btn=document.createElement('button');
+    btn.className='chip'; btn.textContent=c;
+    btn.onclick=()=>setCuisine(c,btn);
+    wrap.appendChild(btn);
+  });
+}
+
+function setStatus(s,btn){
+  activeStatus=s;
+  document.querySelectorAll('.controls .filter-group:first-child .chip').forEach(b=>b.classList.remove('on-status'));
+  btn.classList.add('on-status');
+  applyFilters();
+}
+function setCuisine(c,btn){
+  activeCuisine=c;
+  document.querySelectorAll('#cuisine-chips .chip').forEach(b=>b.classList.remove('on-cuisine'));
+  btn.classList.add('on-cuisine');
+  applyFilters();
+}
+
+function applyFilters(){
+  let vis=0;
+  document.querySelectorAll('.r-card').forEach(card=>{
+    const open=card.dataset.open==='true';
+    const cuisines=JSON.parse(card.dataset.cuisines);
+    const okS=activeStatus==='all'||(activeStatus==='open'&&open)||(activeStatus==='closed'&&!open);
+    const okC=activeCuisine==='all'||cuisines.includes(activeCuisine);
+    if(okS&&okC){card.classList.remove('hidden');vis++;}
+    else card.classList.add('hidden');
+    const mk=markers[+card.dataset.id];
+    if(mk)mk.setOpacity((okS&&okC)?1:0.12);
+  });
+  document.getElementById('no-results').style.display=vis?'none':'block';
+  const opens=document.querySelectorAll('.r-card:not(.hidden)[data-open="true"]').length;
+  document.getElementById('results-count').textContent=`${vis} venue${vis!==1?'s':''}`;
+  document.getElementById('st-open-stat').innerHTML=`<strong>${opens}</strong> open`;
+}
+
+// ── RENDER ─────────────────────────────────────────────────────────────
+function render(){
+  const enriched=RESTAURANTS.map(r=>{
+    const m=haversine(HOME.lat,HOME.lng,r.lat,r.lng);
+    return{...r,metres:m,walkMins:wMins(m),walkLabel:wLabel(m),isOpen:isOpen(r)};
+  }).sort((a,b)=>a.isOpen===b.isOpen?a.metres-b.metres:a.isOpen?-1:1);
+
+  // stats
+  const opens=enriched.filter(r=>r.isOpen);
+  const near=opens[0];
+  document.getElementById('st-open-stat').innerHTML=`<strong>${opens.length}</strong> open`;
+  document.getElementById('st-nearest-stat').innerHTML=near?`nearest <strong>${near.walkLabel}</strong>`:'';
+
+  const list=document.getElementById('card-list');
+  // remove old cards but keep no-results div
+  list.querySelectorAll('.r-card').forEach(el=>el.remove());
+
+  enriched.forEach((r,i)=>{
+    const bz=busyInfo(r);
+    const card=document.createElement('div');
+    card.className='r-card'+(r.isOpen?'':' is-closed');
+    card.id='c'+r.id;
+    card.dataset.id=r.id;
+    card.dataset.open=r.isOpen;
+    card.dataset.cuisines=JSON.stringify(r.cuisines);
+    card.style.animationDelay=`${Math.min(i*0.018,0.3)}s`;
+
+    const busyHTML=r.isOpen&&bz.pct>0?`
+      <div class="r-busy">
+        <div class="busy-track"><div class="busy-fill" style="width:${bz.pct}%;background:${bz.color}"></div></div>
+        <span class="busy-text">${bz.label} right now</span>
+      </div>`:'';
+
+    const closedLine=!r.isOpen?`<div class="r-hours-closed">${nextOpen(r)} · ${todayH(r)}</div>`:'';
+
+    card.innerHTML=`
+      <div class="r-stripe ${r.isOpen?'open':'closed'}"></div>
+      <div class="r-body">
+        <div class="r-top">
+          <span class="r-name">${r.name}</span>
+          <span class="r-badge ${r.isOpen?'open':'closed'}">${r.isOpen?'Open':'Closed'}</span>
+        </div>
+        <div class="r-meta-row">
+          <span class="r-type">${r.type}</span>
+          <span class="r-dot"></span>
+          <span class="r-walk">🚶 ${r.walkLabel}</span>
+          <span class="r-dot"></span>
+          <span class="r-stars">⭐ ${r.rating}</span>
+        </div>
+        ${busyHTML}
+        <div class="r-actions">
+          <a class="r-link" href="${r.menu}" target="_blank" onclick="event.stopPropagation()">Menu</a>
+          <a class="r-link" href="${r.gmaps}" target="_blank" onclick="event.stopPropagation()">Maps</a>
+          ${r.phone?`<a class="r-link" href="tel:${r.phone}" onclick="event.stopPropagation()">Call</a>`:''}
+        </div>
+        ${closedLine}
+      </div>`;
+
+    card.addEventListener('click',e=>{
+      if(e.target.closest('a'))return;
+      const mk=markers[r.id];
+      if(mk){map.flyTo([r.lat,r.lng],16,{duration:0.6});setTimeout(()=>mk.openPopup(),650);}
+    });
+
+    list.appendChild(card);
+  });
+
+  refreshMarkers(enriched);
+  applyFilters();
+}
+
+// ── CLOCK ──────────────────────────────────────────────────────────────
+function tick(){
+  const n=new Date();
+  document.getElementById('clock').textContent=
+    n.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+}
+
+// ── BOOT ───────────────────────────────────────────────────────────────
+renderWeather();
+buildCuisineChips();
+initMap();
+render();
+tick();
+setInterval(tick,10000);
+setInterval(render,30000);
+</script>
+</body>
+</html>
